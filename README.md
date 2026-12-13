@@ -56,6 +56,17 @@ docker compose exec sim simctl fault power-01 spike -d 30   # → overload 경�
 docker compose exec sim simctl fault vent-01 no-ack -d 60   # → 명령 결과 state_confirmed
 ```
 
+ACL 거부를 브로커 로그로 확인하기 — mosquitto 2 는 `Denied PUBLISH` 를 debug 레벨에만 남기므로,
+시연할 때만 `compose.debug.yaml` 로 debug 로그를 켠다 (채점·제출 기동은 `compose.yaml` 만 쓰므로 영향 없음):
+
+```bash
+docker compose -f compose.yaml -f compose.debug.yaml up -d mosquitto     # debug 로그 켜기
+docker compose exec mosquitto mosquitto_pub -u bridge -P bridge-dev-pass -t inu/s84d8/r405/env/env-01 -m ACLTEST
+docker compose logs mosquitto | grep Denied      # → Denied PUBLISH from … 'inu/s84d8/r405/env/env-01'
+docker compose exec mosquitto mosquitto_sub -t 'inu/#' -C 1   # 익명 → Connection Refused: not authorised
+docker compose up -d mosquitto                    # 원래 설정으로 되돌리기 (debug 는 초당 약 18줄로 로그가 많다)
+```
+
 ## 구성도 요약
 
 ```

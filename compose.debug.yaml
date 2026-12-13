@@ -1,0 +1,9 @@
+# 시연·진단용 덧붙임 파일 — 채점·제출 기동(compose.yaml 만 사용)에는 영향이 없다.
+# 브로커 로그에 ACL 거부("Denied PUBLISH")가 보이도록 debug 로그를 켠다.
+#   켜기: docker compose -f compose.yaml -f compose.debug.yaml up -d mosquitto
+#   끄기: docker compose up -d mosquitto
+# debug 는 모든 PUBLISH 를 찍어 로그가 많으므로 확인이 끝나면 끈다.
+services:
+  mosquitto:
+    volumes:
+      - ./mosquitto/mosquitto.debug.conf:/mosquitto/config/mosquitto.conf:ro
