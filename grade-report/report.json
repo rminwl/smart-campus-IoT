@@ -74,7 +74,7 @@
       "item": "SSE 지연 p95",
       "score": 2,
       "max": 2,
-      "note": "0.01초"
+      "note": "0.00초"
     },
     {
       "area": "상태 판정",
@@ -88,14 +88,14 @@
       "item": "복귀 → online",
       "score": 2,
       "max": 2,
-      "note": "0초"
+      "note": "1초"
     },
     {
       "area": "상태 판정",
       "item": "멈춤 → stale",
       "score": 3,
       "max": 3,
-      "note": "power-01 30초"
+      "note": "power-01 29초"
     },
     {
       "area": "제어",
@@ -158,7 +158,7 @@
       "item": "저장률",
       "score": 6,
       "max": 6,
-      "note": "기기별 평균 100.0% (전체 100.0%, 3455/3455건, 최저 env-01 100.0%)"
+      "note": "기기별 평균 100.0% (전체 100.0%, 3463/3463건, 최저 env-01 100.0%)"
     },
     {
       "area": "데이터 품질",
@@ -216,65 +216,65 @@
       {
         "device_id": "imu-01",
         "type": "fall",
-        "start": 1797161331.3164482,
-        "end": 1797161333.519448,
+        "start": 1797171766.640698,
+        "end": 1797171768.844698,
         "result": "탐지",
         "alerts": 1,
-        "delay": 1.0
+        "delay": 0.8
       },
       {
         "device_id": "imu-01",
         "type": "fall",
-        "start": 1797161425.4784482,
-        "end": 1797161470.564448,
+        "start": 1797171861.053698,
+        "end": 1797171906.148698,
         "result": "탐지",
         "alerts": 1,
-        "delay": 2.0
+        "delay": 1.4
       },
       {
         "device_id": "power-01",
         "type": "overload",
-        "start": 1797161441.081448,
-        "end": 1797161487.0894482,
+        "start": 1797171878.353698,
+        "end": 1797171922.362698,
         "result": "탐지",
         "alerts": 1,
-        "delay": 0.6
+        "delay": 0.3
       },
       {
         "device_id": "co2-02",
         "type": "co2_high",
-        "start": 1797161461.324448,
-        "end": 1797161501.325448,
+        "start": 1797171896.579698,
+        "end": 1797171946.580698,
         "result": "탐지",
         "alerts": 1,
-        "delay": 0.6
+        "delay": 0.3
       },
       {
         "device_id": "occupancy-01",
         "type": "over_capacity",
-        "start": 1797161495.8234482,
-        "end": 1797161535.825448,
+        "start": 1797171931.082698,
+        "end": 1797171971.084698,
         "result": "탐지",
         "alerts": 1,
-        "delay": 0.5
+        "delay": 0.1
       },
       {
         "device_id": "env-01",
         "type": "overheat",
-        "start": 1797161506.8794482,
-        "end": 1797161551.8834481,
+        "start": 1797171942.1416981,
+        "end": 1797171987.145698,
         "result": "탐지",
         "alerts": 1,
-        "delay": 1.5
+        "delay": 1.2
       },
       {
         "device_id": "door-01",
         "type": "door_open_long",
-        "start": 1797161590.3834481,
-        "end": 1797161642.4154482,
+        "start": 1797172025.642698,
+        "end": 1797172077.682698,
         "result": "탐지",
         "alerts": 1,
-        "delay": 0.9
+        "delay": 0.7
       }
     ],
     "false_alerts": []

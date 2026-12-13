@@ -42,7 +42,8 @@ async def lifespan(app: FastAPI):
     S.registry = Registry()
     S.hub = Hub()
     seen = await asyncio.to_thread(S.db.load_seen)
-    S.alerts = AlertEngine(S.writer, S.hub, await asyncio.to_thread(S.db.load_alerts))
+    S.alerts = AlertEngine(S.writer, S.hub, await asyncio.to_thread(S.db.load_alerts),
+                           state=await asyncio.to_thread(S.db.load_alert_state))
     S.ingest = Ingestor(S.registry, S.writer, seen, hub=S.hub, alerts=S.alerts)
     S.bridge = MqttBridge(loop, S.ingest.enqueue)
     S.commands = CommandService(S.bridge)

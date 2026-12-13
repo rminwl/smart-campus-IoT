@@ -33,6 +33,21 @@ CREATE TABLE IF NOT EXISTS alerts (
     message     TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_alerts_created ON alerts (created_at);
+-- 경보 구간 상태 (앱을 재시작해도 진행 중이던 구간을 이어 보려고 저장한다)
+CREATE TABLE IF NOT EXISTS alert_episodes (
+    device_id   TEXT    NOT NULL,
+    type        TEXT    NOT NULL,
+    alert_id    TEXT    NOT NULL,
+    active      INTEGER NOT NULL,
+    ended_at    INTEGER,
+    last_hit_at INTEGER NOT NULL,
+    PRIMARY KEY (device_id, type)
+);
+-- 문이 열린 시각 (door_open_long 120초 타이머를 재시작 뒤에도 이어 가려고 저장한다)
+CREATE TABLE IF NOT EXISTS door_open (
+    device_id   TEXT    PRIMARY KEY,
+    open_since  INTEGER NOT NULL
+);
 """
 
 
@@ -52,7 +67,7 @@ class Database:
         return c
 
     # ---------- 쓰기 (DbWriter 의 스레드에서 호출) ----------
-    def write_batch(self, readings: list[tuple], alerts: list[tuple]) -> int:
+    def write_batch(self, readings: list[tuple], alerts: list[tuple], states: list[tuple] = ()) -> int:
         """한 트랜잭션으로 여러 건을 넣는다. 반환: 실제로 새로 들어간 reading 수."""
         with self._wlock:
             c = self._w
@@ -67,6 +82,15 @@ class Database:
                 if alerts:
                     c.executemany("INSERT OR IGNORE INTO alerts (num, alert_id, type, device_id, room, started_at, "
                                   "created_at, message) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", alerts)
+                # 경보 구간 · 문 열림 상태 — 들어온 순서대로 적용한다 (같은 키는 마지막 것이 남는다)
+                for kind, row in states:
+                    if kind == "ep":
+                        c.execute("INSERT OR REPLACE INTO alert_episodes (device_id, type, alert_id, active, "
+                                  "ended_at, last_hit_at) VALUES (?, ?, ?, ?, ?, ?)", row)
+                    elif kind == "door":
+                        c.execute("INSERT OR REPLACE INTO door_open (device_id, open_since) VALUES (?, ?)", row)
+                    elif kind == "door_del":
+                        c.execute("DELETE FROM door_open WHERE device_id = ?", row)
                 c.execute("COMMIT")
             except Exception:
                 c.execute("ROLLBACK")
@@ -87,6 +111,14 @@ class Database:
                                    "FROM alerts ORDER BY num").fetchall()
         return [{"num": r[0], "alert_id": r[1], "type": r[2], "device_id": r[3], "room": r[4],
                  "started_at": r[5], "created_at": r[6], "message": r[7]} for r in rows]
+
+    def load_alert_state(self) -> tuple[list[tuple], dict[str, int]]:
+        """(경보 구간 행 목록, door device_id → 열린 시각)."""
+        with self._rlock:
+            eps = self._r.execute("SELECT device_id, type, alert_id, active, ended_at, last_hit_at "
+                                  "FROM alert_episodes").fetchall()
+            doors = dict(self._r.execute("SELECT device_id, open_since FROM door_open").fetchall())
+        return eps, doors
 
     # ---------- 읽기 ----------
     def query_readings(self, device_id: str, frm: int | None, to: int | None, after_seq: int | None,
@@ -141,6 +173,10 @@ class DbWriter:
     def put_alert(self, row: tuple):
         self.q.put_nowait(("a", row))
 
+    def put_state(self, kind: str, row: tuple):
+        """kind: "ep" (경보 구간), "door" (문 열린 시각), "door_del" (문 닫힘)."""
+        self.q.put_nowait(("s", (kind, row)))
+
     async def run(self):
         while True:
             batch = [await self.q.get()]
@@ -148,9 +184,10 @@ class DbWriter:
                 batch.append(self.q.get_nowait())
             readings = [row for k, row in batch if k == "r"]
             alerts = [row for k, row in batch if k == "a"]
+            states = [row for k, row in batch if k == "s"]
             for attempt in range(5):
                 try:
-                    self.written += await asyncio.to_thread(self.db.write_batch, readings, alerts)
+                    self.written += await asyncio.to_thread(self.db.write_batch, readings, alerts, states)
                     break
                 except sqlite3.Error as e:          # DB 잠김 등 — 잠시 뒤 같은 배치를 다시 시도
                     log.warning("DB 쓰기 실패 (%s), 재시도 %d", e, attempt + 1)
