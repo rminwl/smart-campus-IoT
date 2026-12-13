@@ -336,7 +336,7 @@ AI 오류가 아닌 항목:
 1. **ack 없음의 응답 시간** — `docs/design-notes.md:41` 은 "최악 약 13초", `docs/design-notes.md:23` 은 "ack 없음 → 10초 뒤 state 확인"이라고 적었다. 실측은 **10.0초**다 (`report.md:31`). state 가 10초 시점에 이미 확인돼서 3초를 더 기다리지 않았다. 설계 문서에는 "설계상 최악 13초, 실측 10.0초"로 둘 다 적어야 한다.
 2. **늦은 ack 의 결과** — 문서는 ack 가 오면 acked 라고 설명한다 (`app/commands.py:8`). 그런데 채점의 "늦은 ack"는 ack 가 10초 대기보다 늦게 와서 결과가 **state_confirmed** 였다 (`report.md:32`). "늦은 ack = acked" 로 적으면 틀린다.
 3. **stale 측정값이 실행마다 다름** — 이번 리포트는 29초 (`report.md:27`), 그 전 실행은 30초였다. 기준은 30초다 (`app/config.py:33`). 측정 시작점(고장 주입 시각)과 앱의 기준점(마지막 데이터)이 달라서 ±1~2초 흔들린다 (위 E 참고). 29초가 기준 30초보다 작은 것은 측정 시작점 차이 때문이다. 설계 문서에 수치를 적을 때는 이번 리포트 값(29초)을 쓰고 이 설명을 붙인다.
-4. **SSE 재연결** — `docs/design-notes.md:26` 은 "끊기면 EventSource 가 `retry: 3000` 으로 자동 재연결"이라고 적었다. 서버가 `retry: 3000` 을 보내는 것은 맞다 (`app/sse.py:41`). 하지만 현재 대시보드는 오류가 나면 EventSource 를 닫고 **1초 → 30초 지수 backoff** 로 직접 다시 연결한다 (`app/static/js/main.js:158-162`). 문서 문장을 고쳐야 한다.
+4. **SSE 재연결** — `docs/design-notes.md:26` 은 "끊기면 EventSource 가 `retry: 3000` 으로 자동 재연결"이라고 적었다. 서버가 `retry: 3000` 을 보내는 것은 맞다 (`app/sse.py:41`). 하지만 현재 대시보드는 오류가 나면 EventSource 를 닫고 **1초 → 30초 지수 backoff** 로 직접 다시 연결한다 (`app/static/js/main.js:158-162`). (고침) `docs/design-notes.md:26` 을 실제 동작대로 바꿨다.
 5. **sim 계정의 cmd 권한** (고침) — ACL 은 **readwrite** 다 (`mosquitto/acl:12`). 키트 `sensor-sim/mosquitto/secure/acl.example` 에 원래 그렇게 적혀 있어 ACL 은 그대로 두고, `docs/design-notes.md:21` 의 "cmd 읽기"를 "cmd readwrite (키트 acl.example 그대로)"로 고쳤다.
 6. **SSE reading 34건** — `report.md:23` 의 34건에는 imu 가 없다. imu 를 SSE 에서 뺐기 때문이다 (`app/ingest.py:99`). "모든 데이터를 SSE 로 보낸다"고 쓰면 틀린다.
 7. **리포트 시점** — 리포트는 경보 상태 복원을 넣은 코드로 2026-12-13 23:29 에 다시 생성했다 (70/70). 이전 리포트(12-11, `beb2270`)의 수치를 캡처나 본문에 쓰고 있다면 이번 값으로 바꿔야 한다.

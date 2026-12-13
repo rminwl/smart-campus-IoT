@@ -23,7 +23,7 @@
 | 앱 → 기기 (명령) | MQTT QoS1 `…/vent/<id>/cmd`, 응답 `…/ack` | 1883 (내부) | `app` → `mosquitto` → `sim` | `bridge` 는 cmd 쓰기만 (센서 토픽 쓰기 불가) | ack 없음 → 10초 뒤 state 확인. 앱 로그 `명령 … ack 없음 → state_confirmed/failed` |
 | 앱 ↔ DB | SQLite (WAL) 파일 I/O | - | `app` 내부 `/data/app.db` (볼륨 `appdata`) | 컨테이너 파일시스템 | 잠김·디스크 오류 → `DB 쓰기 실패, 재시도` 로그, `/api/v1/stats` 의 write_queue 증가 |
 | 브라우저 → 앱 (REST) | HTTP/1.1 JSON | **8000 (호스트 공개)** | `app` | JWT Bearer (HS256, 12시간), viewer / manager | 토큰 없음·위조 401, viewer 의 명령 403 |
-| 앱 → 브라우저 (실시간) | SSE (`text/event-stream`) | 8000 | `app` | `?token=` 쿼리 (EventSource 는 헤더 불가) | 끊기면 EventSource 가 `retry: 3000` 으로 자동 재연결. 15초마다 keep-alive 주석 |
+| 앱 → 브라우저 (실시간) | SSE (`text/event-stream`) | 8000 | `app` | `?token=` 쿼리 (EventSource 는 헤더 불가) | 끊기면 대시보드가 EventSource 를 닫고 1초 → 최대 30초 지수 백오프로 직접 다시 연결, 다시 붙으면 `/latest` 로 놓친 값·상태 보정 (서버는 `retry: 3000` 도 보내지만 대시보드는 브라우저 자동 재연결을 쓰지 않는다). 15초마다 keep-alive 주석 |
 | 채점용 원본 구독 | MQTT | 1883 (docker exec 로 내부 접속) | `mosquitto` | 계정 `grader`, `<prefix>/#` 읽기 전용 | 막히면 채점기의 데이터 품질·경보 0점 |
 
 ## 3. 숫자 (CONTRACT.md 그대로, `app/config.py` 한곳에 모음)

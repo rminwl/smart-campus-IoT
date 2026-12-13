@@ -18,6 +18,12 @@ docker compose up -d --build
 `.env` 없이 바로 뜬다. 비밀값은 compose 의 `${VAR:-기본값}` 으로 들어가고, JWT 서명 키는 앱이 시작할 때 무작위로 만든다.
 값을 바꾸려면 `cp .env.example .env` 후 수정한다 (`.env` 는 커밋하지 않는다).
 
+고친 내용이 반영되지 않을 때:
+- `mosquitto/mosquitto.conf` · `acl` · `sim.yaml` (마운트한 설정 파일) → `docker compose restart mosquitto` 또는 `sim`
+- `app/` 코드 · `.env` 값 → `docker compose up -d --build` (이미지와 환경 변수를 다시 만든다)
+- 개발 DB 를 비우고 처음부터 → `docker compose down -v && docker compose up -d --build`
+  (sim 을 다시 시작하면 seq 가 1부터 다시 시작해, 옛 DB 와 겹친 메시지가 중복으로 버려진다 — `docs/design-notes.md` 5절)
+
 ## 접속
 
 | 무엇 | 주소 |
