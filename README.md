@@ -19,7 +19,10 @@ docker compose up -d --build
 값을 바꾸려면 `cp .env.example .env` 후 수정한다 (`.env` 는 커밋하지 않는다).
 
 고친 내용이 반영되지 않을 때:
-- `mosquitto/mosquitto.conf` · `acl` · `sim.yaml` (마운트한 설정 파일) → `docker compose restart mosquitto` 또는 `sim`
+- `mosquitto/mosquitto.conf` · `acl` · `entrypoint.sh` · `sim.yaml` (파일 하나씩 bind mount) → `docker compose up -d --force-recreate mosquitto` (또는 `sim`).
+  편집기나 git 이 파일을 새로 만들어 바꿔 끼우면, 컨테이너는 마운트할 때의 옛 파일을 계속 볼 수 있다.
+  `restart` 는 같은 마운트를 그대로 쓰므로 컨테이너를 다시 만든다 (`down` 후 `up` 도 된다).
+  브로커는 설정을 시작할 때만 읽으므로, 파일이 보이더라도 다시 띄워야 반영된다.
 - `app/` 코드 · `.env` 값 → `docker compose up -d --build` (이미지와 환경 변수를 다시 만든다)
 - 개발 DB 를 비우고 처음부터 → `docker compose down -v && docker compose up -d --build`
   (sim 을 다시 시작하면 seq 가 1부터 다시 시작해, 옛 DB 와 겹친 메시지가 중복으로 버려진다 — `docs/design-notes.md` 5절)
