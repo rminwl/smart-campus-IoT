@@ -1,6 +1,6 @@
 # 저장소 루트에 .gitignore 로 복사
 .env
-grade-report/
+# grade-report/report.md 는 제출 필수 파일이라 무시하지 않는다
 .grader-override.yaml
 __pycache__/
 *.pyc
