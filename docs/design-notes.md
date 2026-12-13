@@ -18,7 +18,7 @@
 
 | 구간 | 프로토콜 | 포트 | 서비스 이름 | 인증 · 권한 | 고장 증상 (어디를 볼지) |
 |---|---|---|---|---|---|
-| 기기 → 브로커 | MQTT 3.1.1 / TCP, 데이터 QoS0(door·vent QoS1), status QoS1+retain, LWT | 1883 (내부) | `sim` → `mosquitto` | 계정 `sim`, ACL: 센서·status·ack 쓰기, cmd 읽기 | 비밀번호 불일치 → `not authorised`, 데이터 0건. 기기가 끊기면 LWT `offline` |
+| 기기 → 브로커 | MQTT 3.1.1 / TCP, 데이터 QoS0(door·vent QoS1), status QoS1+retain, LWT | 1883 (내부) | `sim` → `mosquitto` | 계정 `sim`, ACL: 센서·status·ack 쓰기, cmd readwrite (키트 `acl.example` 그대로) | 비밀번호 불일치 → `not authorised`, 데이터 0건. 기기가 끊기면 LWT `offline` |
 | 브로커 → 앱 (수집) | MQTT 3.1.1, QoS1 구독, 고정 client_id + clean_session=False | 1883 (내부) | `mosquitto` → `app` | 계정 `bridge`, ACL: `<prefix>/#` 읽기 | ACL 에 막히면 SUBACK 0x80 → 앱 로그 `구독 거부됨`. 브로커 재시작 시 앱 로그 `연결 끊김 — 자동 재접속` |
 | 앱 → 기기 (명령) | MQTT QoS1 `…/vent/<id>/cmd`, 응답 `…/ack` | 1883 (내부) | `app` → `mosquitto` → `sim` | `bridge` 는 cmd 쓰기만 (센서 토픽 쓰기 불가) | ack 없음 → 10초 뒤 state 확인. 앱 로그 `명령 … ack 없음 → state_confirmed/failed` |
 | 앱 ↔ DB | SQLite (WAL) 파일 I/O | - | `app` 내부 `/data/app.db` (볼륨 `appdata`) | 컨테이너 파일시스템 | 잠김·디스크 오류 → `DB 쓰기 실패, 재시도` 로그, `/api/v1/stats` 의 write_queue 증가 |

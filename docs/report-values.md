@@ -337,6 +337,29 @@ AI 오류가 아닌 항목:
 2. **늦은 ack 의 결과** — 문서는 ack 가 오면 acked 라고 설명한다 (`app/commands.py:8`). 그런데 채점의 "늦은 ack"는 ack 가 10초 대기보다 늦게 와서 결과가 **state_confirmed** 였다 (`report.md:32`). "늦은 ack = acked" 로 적으면 틀린다.
 3. **stale 측정값이 실행마다 다름** — 이번 리포트는 29초 (`report.md:27`), 그 전 실행은 30초였다. 기준은 30초다 (`app/config.py:33`). 측정 시작점(고장 주입 시각)과 앱의 기준점(마지막 데이터)이 달라서 ±1~2초 흔들린다 (위 E 참고). 29초가 기준 30초보다 작은 것은 측정 시작점 차이 때문이다. 설계 문서에 수치를 적을 때는 이번 리포트 값(29초)을 쓰고 이 설명을 붙인다.
 4. **SSE 재연결** — `docs/design-notes.md:26` 은 "끊기면 EventSource 가 `retry: 3000` 으로 자동 재연결"이라고 적었다. 서버가 `retry: 3000` 을 보내는 것은 맞다 (`app/sse.py:41`). 하지만 현재 대시보드는 오류가 나면 EventSource 를 닫고 **1초 → 30초 지수 backoff** 로 직접 다시 연결한다 (`app/static/js/main.js:158-162`). 문서 문장을 고쳐야 한다.
-5. **sim 계정의 cmd 권한** — `docs/design-notes.md:21` 은 "cmd 읽기"라고 적었다. 실제 ACL 은 **readwrite** 다 (`mosquitto/acl:12`). 최소 권한 설명과 맞지 않으므로 문서를 고치거나 ACL 을 read 로 줄일지 정해야 한다 (ACL 을 바꾸면 다시 채점해야 함).
+5. **sim 계정의 cmd 권한** (고침) — ACL 은 **readwrite** 다 (`mosquitto/acl:12`). 키트 `sensor-sim/mosquitto/secure/acl.example` 에 원래 그렇게 적혀 있어 ACL 은 그대로 두고, `docs/design-notes.md:21` 의 "cmd 읽기"를 "cmd readwrite (키트 acl.example 그대로)"로 고쳤다.
 6. **SSE reading 34건** — `report.md:23` 의 34건에는 imu 가 없다. imu 를 SSE 에서 뺐기 때문이다 (`app/ingest.py:99`). "모든 데이터를 SSE 로 보낸다"고 쓰면 틀린다.
 7. **리포트 시점** — 리포트는 경보 상태 복원을 넣은 코드로 2026-12-13 23:29 에 다시 생성했다 (70/70). 이전 리포트(12-11, `beb2270`)의 수치를 캡처나 본문에 쓰고 있다면 이번 값으로 바꿔야 한다.
+
+## H. 고장 모드별 직접 확인 (simctl, 2026-12-14)
+
+새 볼륨의 격리 스택(`docker compose -p simtest`)에서 고장을 하나씩 넣고 API 로 확인했다. 코드 수정이 필요한 항목은 없었다.
+
+| 모드 | 해야 할 일 | 확인 결과 | 구현 위치 |
+|---|---|---|---|
+| drop (co2-02, 20초) | offline → 다시 붙으면 online | 3초 뒤 `offline`, 해제 뒤 `online` | `app/ingest.py:55-66`, `app/devices.py:36-37` |
+| silent (co2-01, 60초) | 30초 뒤 stale | 34초 시점 `stale`, 해제 뒤 `online` | `app/devices.py:38-42`, `app/ingest.py:116-122` |
+| silent (vent-01, 100초) | 90초 뒤 stale | 29초 `online`, 95초 `stale` | `app/config.py:32-33` |
+| dup (type:env, 30초) | 한 번만 저장 | duplicate 12건 (2대 × 5초 주기 × 30초), 저장 seq 모두 고유 | `app/ingest.py:79-86`, `app/db.py:22` |
+| burst (all, ×10, 20초) | 빠짐없이 저장, 화면이 멈추지 않음 | imu 발행 1,429 → 저장 1,432 (조회 시점 차이), co2·occupancy 발행 수 = 저장 수. 그동안 SSE reading 226건, 지연 p95 6ms · 최대 9ms | `app/db.py:125-150`, `app/sse.py` |
+| malformed (env-01, 20초) | 버리고 저장·경보·SSE 에 쓰지 않음 | 4건 모두 버림 (`invalid:json` 1, `invalid:type` 1, `invalid:missing:data` 2). env-01 발행 59 = 저장 55 + 버림 4 | `app/validate.py`, `app/ingest.py:74-78` |
+| skew (power-01, +3600초) | 시간 판정은 서버 수신 시각 | ts − received_at = 3599초인 메시지가 와도 상태 `online` 유지. 상태 · 경보는 `received_at` 기준 | `app/mqtt_bridge.py:65`, `app/devices.py:41` |
+| spike (env·co2·power·occupancy·imu, 15초) | 구간당 경보 1건, 30초 안 | 종류별 1건씩 5건, created_at − started_at 0.0초. 끝난 뒤 약 45초 만에 다시 spike → 같은 구간으로 병합, 경보 늘지 않음 | `app/alerts.py:69-78` |
+| no-ack (vent-01) | 15초 안에 state 로 확인 | `200 state_confirmed`, state on | `app/commands.py:102-108` |
+| slow-ack (vent-01, 8초) | 기다리는 시간 안에 처리, 재전송은 같은 cmd_id | 8.4초에 `200 acked`. 5초 시점에 데이터 state 로 이미 확인돼 재전송 생략 (cmd 1건). 재전송할 때는 같은 payload(같은 cmd_id)를 다시 발행 | `app/commands.py:84-89` |
+| simctl cmd 같은 `--id` 두 번 | 기기가 중복 처리 | 두 번째 ack `duplicate: true`, 상태 한 번만 바뀜 | (기기 쪽 동작) |
+| stuck (co2-02) | 진단 연습 | 같은 값(2277)이 seq 만 바뀌어 저장됨. 앱은 값 고착을 판정하지 않는다 | — |
+| topic-typo (env-02) | 진단 연습 | 데이터가 `R203` 토픽으로 와도 `+` 구독에 잡혀 저장. 방 이름은 status 토픽의 `r203` 을 정본으로 유지 | `app/devices.py:58-60` |
+| clash (power-01) | 진단 연습 | 브로커에 status offline/online 이 15초 동안 7번씩 번갈아 옴 → 앱 로그 `상태 power-01: online → offline` 이 1초 간격으로 반복. 원인은 같은 client_id 로 접속한 두 클라이언트가 서로 밀어냄 | `app/ingest.py:111` 로그 |
+
+- 새 스택 기동 직후 첫 메시지(seq 1)가 일부 기기에서 저장되지 않았다. sim 이 앱보다 약 0.8초 먼저 접속해 발행했고, 앱 세션이 아직 없어 QoS1 인 door · vent 도 보관되지 않았다. 기동 직후 1초 동안만 생기며, 채점 저장률(100%)에는 영향이 없다.
